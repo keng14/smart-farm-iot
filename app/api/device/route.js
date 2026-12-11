@@ -2,6 +2,7 @@ import { db } from '../../../lib/db.js';
 import { deviceForKey, validReading, saveReadings, nextCommand, ackCommands, MAX_BATCH } from '../../../lib/devices.js';
 import { getForecast } from '../../../lib/weather.js';
 import { readFarm, runDue } from '../../../lib/wateringStore.js';
+import { maybeSendWeekly } from '../../../lib/report.js';
 import { bad, body } from '../../../lib/session.js';
 
 export const dynamic = 'force-dynamic';
@@ -19,5 +20,6 @@ export async function POST(req) {
   const saved = saveReadings(db(), device, readings, now);
   const farm = readFarm(db());
   runDue(db(), now, await getForecast(farm), farm); // the board's minute tick is the watering timer
+  await maybeSendWeekly(db(), now);
   return Response.json({ saved, pump: nextCommand(db(), device, now), time: now });
 }

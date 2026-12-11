@@ -308,3 +308,18 @@ main { padding-top: max(28px, env(safe-area-inset-top)); }
 .device-key code { display: block; overflow-wrap: anywhere; font-size: .9rem; user-select: all; }
 #devices h2 { display: flex; align-items: center; gap: 6px; }
 .members .status { grid-column: auto; }
+
+/* Calendar + report */
+.cal { margin-top: 24px; }
+.cal h2 { display: flex; align-items: center; gap: 6px; }
+.cal .members li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.bar { height: 8px; border-radius: 999px; background: #e7ece4; margin: 6px 0 4px; overflow: hidden; max-width: 420px; }
+.bar span { display: block; height: 100%; background: var(--brand-2); border-radius: inherit; }
+.cal .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.cal select, .cal input[type="date"], .cal .inline input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; min-height: 44px; background: #fff; width: auto; }
+.cal .inline { display: inline-flex; align-items: center; gap: 6px; }
+.cal .inline input[type="number"] { width: 5.5rem; }
+.report-text { white-space: pre-wrap; font: inherit; font-size: .9rem; background: #f6f8f4; border-radius: 12px; padding: 12px; margin: 8px 0 0; max-height: 420px; overflow: auto; }
+#report .buttons { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+#report .btn.primary { display: inline-flex; align-items: center; gap: 6px; }
+.cal .btn, #report .btn { padding: 0 14px; min-height: 44px; }
