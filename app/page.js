@@ -3,9 +3,15 @@ import { useEffect, useState } from 'react';
 import { status, alertsFor, worstLevel, DEFAULT_THRESHOLDS } from '../lib/status.js';
 
 const METRICS = [
-  { key: 'soil', label: 'ความชื้นในดิน', unit: '%', color: '#2b6cb0' },
-  { key: 'temp', label: 'อุณหภูมิ', unit: '°C', color: '#dd6b20' },
-  { key: 'humidity', label: 'ความชื้นในอากาศ', unit: '%', color: '#319795' },
+  { key: 'soil', label: 'ความชื้นในดิน', unit: '%', color: '#2b6cb0', icon: '💧' },
+  { key: 'temp', label: 'อุณหภูมิ', unit: '°C', color: '#dd6b20', icon: '🌡️' },
+  { key: 'humidity', label: 'ความชื้นในอากาศ', unit: '%', color: '#319795', icon: '☁️' },
+];
+const NAV = [
+  { href: '#top', icon: '🏠', label: 'ภาพรวม' },
+  { href: '#map', icon: '🗺️', label: 'แผนที่' },
+  { href: '#alerts', icon: '🔔', label: 'แจ้งเตือน' },
+  { href: '#plots', icon: '🌿', label: 'แปลงปลูก' },
 ];
 const LABEL = Object.fromEntries(METRICS.map((m) => [m.key, m]));
 const LEVEL_TEXT = { ok: 'ปกติ', warn: 'ควรดู', bad: 'ต้องจัดการ' };
@@ -24,15 +30,21 @@ function Spark({ values, color, label }) {
 function FarmMap({ plots, th }) {
   return (
     <svg className="map" viewBox="0 0 100 60" role="img" aria-label="แผนที่แปลงเกษตร">
-      <rect width="100" height="60" rx="2" className="ground" />
+      <defs>
+        <pattern id="rows" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+          <rect width="3" height="3" fill="#4f7a3a" /><rect width="1.2" height="3" fill="#5f8c45" />
+        </pattern>
+      </defs>
+      <rect width="100" height="60" rx="2" fill="url(#rows)" />
       {plots.map((p) => {
         const level = worstLevel(alertsFor(p.latest, th));
         const { x, y, w, h } = p.area;
         return (
           <a key={p.id} href={`#plot-${p.id}`} aria-label={`${p.name}: ${LEVEL_TEXT[level]}`}>
             <rect x={x} y={y} width={w} height={h} rx="1.5" className={`area ${level}`} />
+            <rect x={x + w / 2 - 14} y={y + h / 2 - 7} width="28" height="13" rx="2.5" className="pill" />
             <text x={x + w / 2} y={y + h / 2 - 1} className="area-name">{p.name.split(' – ')[1]}</text>
-            <text x={x + w / 2} y={y + h / 2 + 5} className={`area-level ${level}`}>{LEVEL_TEXT[level]}</text>
+            <text x={x + w / 2} y={y + h / 2 + 4} className={`area-level ${level}`}>{LEVEL_TEXT[level]}</text>
           </a>
         );
       })}
@@ -58,7 +70,7 @@ function Settings({ th, setTh }) {
     setMsg('บันทึกแล้ว');
   };
   return (
-    <details className="settings">
+    <details className="settings" id="settings">
       <summary>ตั้งค่าเกณฑ์แจ้งเตือน</summary>
       <form onSubmit={save}>
         {METRICS.map((m) => (
@@ -102,59 +114,124 @@ export default function Dashboard() {
 
   const alerts = plots?.flatMap((p) => alertsFor(p.latest, th).map((a) => ({ ...a, plot: p }))) ?? [];
 
+  const avg = (k) => plots && Math.round((plots.reduce((n, p) => n + p.latest[k], 0) / plots.length) * 10) / 10;
+  const soilAvg = avg('soil'), tempAvg = avg('temp'), humAvg = avg('humidity');
+  const updated = plots && new Date(plots[0].latest.time);
+
   return (
-    <main>
-      <h1>ฟาร์มอัจฉริยะ</h1>
-      <p className="sub">
-        สภาพแปลงตอนนี้ อัปเดตทุก 10 วินาที (ข้อมูลจำลอง)
-        {plots && ` · ล่าสุด ${new Date(plots[0].latest.time).toLocaleTimeString('th-TH')}`}
-      </p>
-      {error && <p className="err" role="alert">โหลดข้อมูลไม่สำเร็จ กำลังลองใหม่…</p>}
-      {!plots && !error && <p>กำลังโหลด…</p>}
-
-      {plots && (
-        <div className="top">
-          <section aria-labelledby="map-h">
-            <h2 id="map-h">แผนที่ฟาร์ม</h2>
-            <FarmMap plots={plots} th={th} />
-          </section>
-          <section aria-labelledby="alert-h" aria-live="polite">
-            <h2 id="alert-h">แจ้งเตือน {alerts.length > 0 && <span className="count">{alerts.length}</span>}</h2>
-            {alerts.length === 0 ? (
-              <p className="ok all-ok">ทุกแปลงปกติดี ไม่มีอะไรต้องทำ</p>
-            ) : (
-              <ul className="alerts">
-                {alerts.map((a) => (
-                  <li key={a.plot.id + a.metric} className={a.level}>
-                    <a href={`#plot-${a.plot.id}`}>{a.plot.name}</a>: {a.text} ({LABEL[a.metric].label} {a.value}{LABEL[a.metric].unit})
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Settings th={th} setTh={setTh} />
-          </section>
+    <div className="shell">
+      <nav className="side" aria-label="เมนูหลัก">
+        <div className="brand"><span aria-hidden="true">🌱</span> ฟาร์มอัจฉริยะ</div>
+        <ul>
+          {NAV.map((n, i) => (
+            <li key={n.href}><a href={n.href} className={i === 0 ? 'active' : undefined}><span aria-hidden="true">{n.icon}</span>{n.label}</a></li>
+          ))}
+        </ul>
+        <div className="side-card">
+          <span aria-hidden="true">🌾</span>
+          <p>ตอนนี้ใช้<b>ข้อมูลจำลอง</b> จะเปลี่ยนเป็นค่าจากเซนเซอร์จริงเมื่อติดตั้งอุปกรณ์</p>
         </div>
-      )}
+      </nav>
 
-      <div className="plots">
-        {plots?.map((p) => (
-          <section className="plot" key={p.id} id={`plot-${p.id}`} aria-labelledby={`plot-h-${p.id}`}>
-            <h2 id={`plot-h-${p.id}`}>{p.name}</h2>
-            {METRICS.map((m) => {
-              const v = p.latest[m.key];
-              const s = status(m.key, v, th);
-              return (
-                <div className="metric" key={m.key}>
-                  <span className="label">{m.label}</span>
-                  <span className="value">{v}{m.unit}</span>
-                  <span className={`status ${s.level}`}>{s.text}</span>
-                  <Spark values={p.history.map((h) => h[m.key])} color={m.color} label={m.label} />
-                </div>
-              );
-            })}
-          </section>
-        ))}
+      <main id="top">
+        <header className="head">
+          <div>
+            <h1>ภาพรวมฟาร์ม</h1>
+            <p className="sub">
+              {updated
+                ? `${updated.toLocaleDateString('th-TH', { dateStyle: 'long' })} · อัปเดตล่าสุด ${updated.toLocaleTimeString('th-TH')} (ทุก 10 วินาที)`
+                : 'กำลังโหลด…'}
+            </p>
+          </div>
+        </header>
+        {error && <p className="err" role="alert">โหลดข้อมูลไม่สำเร็จ กำลังลองใหม่…</p>}
+
+        {plots && (
+          <>
+            <div className="kpis">
+              <Kpi icon="🌱" label="แปลงทั้งหมด" value={plots.length} note="กำลังติดตาม" />
+              <Kpi icon="💧" label="ความชื้นดินเฉลี่ย" value={`${soilAvg}%`} note={status('soil', soilAvg, th).text} level={status('soil', soilAvg, th).level} />
+              <Kpi icon="🌡️" label="อุณหภูมิเฉลี่ย" value={`${tempAvg}°C`} note={status('temp', tempAvg, th).text} level={status('temp', tempAvg, th).level} />
+              <Kpi icon="🔔" label="เรื่องที่ต้องดู" value={alerts.length} note={alerts.length ? 'ดูรายการด้านล่าง' : 'ทุกอย่างปกติ'} level={worstLevel(alerts)} />
+            </div>
+
+            <div className="grid">
+              <section className="card map-card" id="map" aria-labelledby="map-h">
+                <h2 id="map-h">แผนที่แปลง</h2>
+                <FarmMap plots={plots} th={th} />
+                <ul className="legend" aria-label="ความหมายของสี">
+                  <li><i className="dot ok" />ปกติ</li><li><i className="dot warn" />ควรดู</li><li><i className="dot bad" />ต้องจัดการ</li>
+                </ul>
+              </section>
+
+              <div className="stack">
+                <section className="card weather" aria-labelledby="weather-h">
+                  <h2 id="weather-h">อากาศในฟาร์มตอนนี้</h2>
+                  <div className="weather-now">
+                    <span className="weather-icon" aria-hidden="true">{tempAvg > 32 ? '☀️' : humAvg > 85 ? '🌧️' : '⛅'}</span>
+                    <div>
+                      <div className="big">{tempAvg}°C</div>
+                      <div className="muted">ความชื้นอากาศ {humAvg}%</div>
+                    </div>
+                  </div>
+                  <p className={`status ${status('temp', tempAvg, th).level}`}>{status('temp', tempAvg, th).text}</p>
+                </section>
+
+                <section className="card" id="alerts" aria-labelledby="alert-h" aria-live="polite">
+                  <h2 id="alert-h">แจ้งเตือนล่าสุด {alerts.length > 0 && <span className="count">{alerts.length}</span>}</h2>
+                  {alerts.length === 0 ? (
+                    <p className="ok all-ok">✅ ทุกแปลงปกติดี ไม่มีอะไรต้องทำ</p>
+                  ) : (
+                    <ul className="alerts">
+                      {alerts.map((a) => (
+                        <li key={a.plot.id + a.metric} className={a.level}>
+                          <a href={`#plot-${a.plot.id}`}>{a.plot.name}</a>
+                          <span>{a.text} ({LABEL[a.metric].label} {a.value}{LABEL[a.metric].unit})</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Settings th={th} setTh={setTh} />
+                </section>
+              </div>
+            </div>
+
+            <h2 className="section-h" id="plots">แปลงปลูก</h2>
+            <div className="plots">
+              {plots.map((p) => (
+                <section className="card plot" key={p.id} id={`plot-${p.id}`} aria-labelledby={`plot-h-${p.id}`}>
+                  <h3 id={`plot-h-${p.id}`}>{p.name}</h3>
+                  {METRICS.map((m) => {
+                    const v = p.latest[m.key];
+                    const s = status(m.key, v, th);
+                    return (
+                      <div className="metric" key={m.key}>
+                        <span className="label"><span aria-hidden="true">{m.icon} </span>{m.label}</span>
+                        <span className="value">{v}{m.unit}</span>
+                        <span className={`status ${s.level}`}>{s.text}</span>
+                        <Spark values={p.history.map((h) => h[m.key])} color={m.color} label={m.label} />
+                      </div>
+                    );
+                  })}
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Kpi({ icon, label, value, note, level = 'ok' }) {
+  return (
+    <div className="card kpi">
+      <span className="kpi-icon" aria-hidden="true">{icon}</span>
+      <div>
+        <div className="label">{label}</div>
+        <div className="kpi-value">{value}</div>
+        <div className={`kpi-note ${level}`}>{note}</div>
       </div>
-    </main>
+    </div>
   );
 }
