@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Sprout, Droplets, Thermometer, Bell, House, Map as MapIcon, Leaf, Cloud, CloudSun, Sun, CloudRain, Wheat, CircleCheck, Box, Square, Languages, CircleHelp, RotateCcw, Palette, Rotate3d, SlidersHorizontal, Users, LogOut, LockKeyhole, UserPlus, Trash2, CalendarClock, History, Coins, Play, Plus, MapPin } from 'lucide-react';
+import { Sprout, Droplets, Thermometer, Bell, House, Map as MapIcon, Leaf, Cloud, CloudSun, Sun, CloudRain, Wheat, CircleCheck, Box, Square, Languages, CircleHelp, RotateCcw, Palette, Rotate3d, SlidersHorizontal, Users, LogOut, LockKeyhole, UserPlus, Trash2, CalendarClock, History, Coins, Play, Plus, MapPin, Cpu, Wifi, WifiOff } from 'lucide-react';
 import { status, alertsFor, worstLevel, DEFAULT_THRESHOLDS } from '../lib/status.js';
 import { STR, LANGS, LOCALE, plotName, CROPS } from '../lib/i18n.js';
 
@@ -34,7 +34,7 @@ const Farm3D = dynamic(() => import('./Farm3D.js'), { ssr: false, loading: () =>
 
 function Spark({ values, color, label }) {
   const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
-  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${38 - ((v - min) / span) * 36}`).join(' ');
+  const pts = values.map((v, i) => `${(i / (values.length - 1 || 1)) * 100},${38 - ((v - min) / span) * 36}`).join(' ');
   return (
     <svg className="spark" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={label(min, max)}>
       <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
@@ -340,7 +340,7 @@ function Watering({ t, lang, me, plotIds }) {
                     {plotIds.map((id) => <option key={id} value={id}>{name(id)}</option>)}
                   </select>
                   <input type="time" aria-label={t.wAt} value={sch.time} onChange={(e) => setSch({ ...sch, time: e.target.value })} required />
-                  <label className="inline"><input type="number" min="1" max="240" value={sch.minutes} onChange={(e) => setSch({ ...sch, minutes: Number(e.target.value) })} /> {t.wMin}</label>
+                  <label className="inline"><input type="number" min="1" max="120" value={sch.minutes} onChange={(e) => setSch({ ...sch, minutes: Number(e.target.value) })} /> {t.wMin}</label>
                 </div>
                 <fieldset className="days">
                   <legend>{t.wDays}</legend>
@@ -377,7 +377,7 @@ function Watering({ t, lang, me, plotIds }) {
                   <span className="small muted">{new Date(h.at).toLocaleString(LOCALE[lang], { dateStyle: 'short', timeStyle: 'short' })}</span>
                   <span><b>{name(h.plot)}</b> · {h.minutes} {t.wMin} · {h.litres} {t.wLitres}</span>
                   <span className={`status ${h.status === 'done' ? 'ok' : 'warn'}`}>{h.status === 'done' ? t.wDone : t.wSkipped(h.prob)}</span>
-                  <span className="small muted">{h.source === 'manual' ? `${t.wManual} · ${h.byUser}` : t.wAuto}</span>
+                  <span className="small muted">{h.source === 'manual' ? `${t.wManual} · ${h.byUser}` : t.wAuto}{h.pump && ` · ${t.pump[h.pump]}`}</span>
                 </li>
               ))}
             </ul>
@@ -397,6 +397,50 @@ function Watering({ t, lang, me, plotIds }) {
         )}
       </div>
     </>
+  );
+}
+
+function Devices({ t, lang }) {
+  const [list, setList] = useState([]);
+  const [f, setF] = useState({ name: '', plot: Object.keys(CROPS)[0] });
+  const [key, setKey] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => { api('/api/devices').then((r) => r.ok && setList(r.data)); }, []);
+  const add = async (e) => {
+    e.preventDefault();
+    const r = await api('/api/devices', { method: 'POST', body: f }).catch(() => ({ data: {} }));
+    if (r.ok) { setList(r.data.devices); setKey(r.data.key); setF({ ...f, name: '' }); setMsg(''); } else setMsg(t.err[r.data?.error] ?? t.err.network);
+  };
+  const when = (ms) => new Date(ms).toLocaleString(LOCALE[lang], { dateStyle: 'short', timeStyle: 'short' });
+  return (
+    <section className="card team" id="devices" aria-labelledby="dev-h">
+      <h2 id="dev-h"><Cpu aria-hidden="true" className="i-sm" /> {t.devices}</h2>
+      {list.length === 0 ? <p className="muted">{t.noDevices}</p> : (
+        <ul className="members">
+          {list.map((d) => (
+            <li key={d.id}>
+              <div><b>{d.name}</b> · {plotName(d.plot, lang)}<div className="small muted">{d.lastSeen ? t.lastSeen(when(d.lastSeen)) : t.never}</div></div>
+              <span className={`status ${d.online ? 'ok' : 'bad'}`}>{d.online ? t.online : t.offline}</span>
+              <button type="button" className="icon-btn" aria-label={`${t.remove} ${d.name}`} onClick={async () => { const r = await api(`/api/devices/${d.id}`, { method: 'DELETE' }); if (r.ok) setList(r.data); }}><Trash2 aria-hidden="true" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {key && <div className="device-key" role="status"><p className="small">{t.keyOnce}</p><code>{key}</code></div>}
+      <details className="settings">
+        <summary><Plus aria-hidden="true" className="i-sm" />{t.addDevice}</summary>
+        <form onSubmit={add} className="add-member">
+          <Field label={t.deviceName} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={40} required />
+          <fieldset>
+            <legend>{t.wPlot}</legend>
+            {Object.keys(CROPS).map((id) => (
+              <label key={id} className="radio"><input type="radio" name="dev-plot" checked={f.plot === id} onChange={() => setF({ ...f, plot: id })} />{plotName(id, lang)}</label>
+            ))}
+          </fieldset>
+          <div className="buttons"><button type="submit">{t.addDevice}</button><span role="status">{msg}</span></div>
+        </form>
+      </details>
+    </section>
   );
 }
 
@@ -482,7 +526,7 @@ function Dashboard({ lang, setLang, me, openGuide, onSignedOut }) {
         </ul>
         <div className="side-card">
           <Wheat aria-hidden="true" />
-          <p>{t.simNote}</p>
+          <p>{plots?.length && plots.every((p) => p.source === "device") ? t.srcDevice : t.simNote}</p>
         </div>
       </nav>
 
@@ -578,6 +622,10 @@ function Dashboard({ lang, setLang, me, openGuide, onSignedOut }) {
               {plots.map((p) => (
                 <section className="card plot" key={p.id} id={`plot-${p.id}`} aria-labelledby={`plot-h-${p.id}`}>
                   <h3 id={`plot-h-${p.id}`}>{plotName(p.id, lang)}</h3>
+                  <p className={`src ${p.source === 'device' ? (p.online === false ? 'off' : 'live') : ''}`}>
+                    {p.online === false ? <WifiOff aria-hidden="true" /> : <Wifi aria-hidden="true" />}
+                    {p.source === 'device' ? t.srcDevice : t.srcSim}{p.online !== null && p.online !== undefined && ` · ${p.online ? t.online : t.offline}`}
+                  </p>
                   {METRICS.map((m) => {
                     const v = p.latest[m.key];
                     const s = st(m.key, v);
@@ -597,6 +645,7 @@ function Dashboard({ lang, setLang, me, openGuide, onSignedOut }) {
         )}
         {plots?.length > 0 && <Watering t={t} lang={lang} me={me} plotIds={plots.map((p) => p.id)} />}
         {isOwner && <Team t={t} me={me} lang={lang} />}
+        {isOwner && <Devices t={t} lang={lang} />}
       </main>
     </div>
   );
