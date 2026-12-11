@@ -11,7 +11,7 @@ const soilColor = (moisture) => new THREE.Color(0xc8a878).lerp(new THREE.Color(0
 // Map-grid (100 x 60) to world units, centred on the origin.
 const toWorld = ({ x, y, w, h }) => ({ cx: (x + w / 2 - 50) / 10, cz: (y + h / 2 - 30) / 10, w: w / 10, d: h / 10 });
 
-export default function Farm3D({ plots, levels, levelText, onPick, onFail }) {
+export default function Farm3D({ plots, levels, tags, label, resetSignal, onPick, onFail }) {
   const host = useRef(null);
   const api = useRef(null);
 
@@ -25,7 +25,8 @@ export default function Farm3D({ plots, levels, levelText, onPick, onFail }) {
       onFail();
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // cap for phone GPUs
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2)); // cap for phone/tablet GPUs
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -47,7 +48,7 @@ export default function Farm3D({ plots, levels, levelText, onPick, onFail }) {
     sun.position.set(-6, 10, 4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6, bottom: -6, near: 1, far: 30 });
+    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7, near: 1, far: 30 });
     sun.shadow.radius = 4;
     sun.shadow.bias = -0.0005;
     scene.add(sun);
@@ -59,6 +60,24 @@ export default function Farm3D({ plots, levels, levelText, onPick, onFail }) {
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
+
+    // Dirt paths between beds and a ring of trees: gives the farm scale and context.
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 6.6), new THREE.MeshStandardMaterial({ color: 0xcdb38a, roughness: 1 }));
+    path.rotation.x = -Math.PI / 2;
+    path.position.y = 0.005;
+    path.receiveShadow = true;
+    scene.add(path);
+    const TREES = [[-6.4, -3.6], [-6.8, -0.4], [-6.3, 2.9], [6.5, -3.2], [6.9, 0.3], [6.4, 3.4], [-3.5, -4.6], [0.4, -4.9], [3.8, -4.5], [-4.2, 4.7], [4.6, 4.8]];
+    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.11, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0x7a5233 }), TREES.length);
+    const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x2f7a3a, flatShading: true, roughness: 0.9 }), TREES.length);
+    const tm = new THREE.Matrix4();
+    TREES.forEach(([x, z], i) => {
+      const s = 0.8 + (i % 4) * 0.15;
+      trunks.setMatrixAt(i, tm.makeScale(s, s, s).setPosition(x, 0.35 * s, z));
+      crowns.setMatrixAt(i, tm.makeScale(s, s * 1.15, s).setPosition(x, 0.95 * s, z));
+    });
+    trunks.castShadow = crowns.castShadow = true;
+    scene.add(trunks, crowns);
 
     const plantGeo = new THREE.SphereGeometry(0.16, 10, 8);
     const plantMat = new THREE.MeshStandardMaterial({ color: 0x3f9b3a, roughness: 0.8 });
@@ -119,6 +138,11 @@ export default function Farm3D({ plots, levels, levelText, onPick, onFail }) {
     controls.maxDistance = 26;
     controls.maxPolarAngle = Math.PI / 2.3; // never look under the ground
     controls.target.set(0, 0, 0.3);
+    if (coarse) {
+      // Phones/tablets: one finger scrolls the page, two fingers rotate and zoom the farm.
+      controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+      renderer.domElement.style.touchAction = 'pan-y';
+    }
 
 
     let dirty = true;
@@ -129,10 +153,17 @@ export default function Farm3D({ plots, levels, levelText, onPick, onFail }) {
       camera.aspect = w / h;
       camera.fov = 38;
       camera.updateProjectionMatrix();
-      // Move the camera so the farm's width (~10 units) just fits, on any screen shape.
+      camera.position.sub(controls.target).setLength(fitDistance()).add(controls.target);
+      dirty = true;
+    };
+    // Distance at which the farm's width (~10 units) just fits, on any screen shape.
+    const fitDistance = () => {
       const fit = 5.4 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-      const dist = Math.min(controls.maxDistance, Math.max(controls.minDistance, fit, 9));
-      camera.position.sub(controls.target).setLength(dist).add(controls.target);
+      return Math.min(controls.maxDistance, Math.max(controls.minDistance, fit, 9));
+    };
+    const home = () => {
+      controls.target.set(0, 0, 0.3);
+      camera.position.set(0, 7, 7.2).setLength(fitDistance()).add(controls.target);
       dirty = true;
     };
     const ro = new ResizeObserver(resize);
@@ -167,7 +198,7 @@ export default function Farm3D({ plots, levels, levelText, onPick, onFail }) {
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('pointerup', onUp);
 
-    api.current = { beds, markDirty: () => (dirty = true) };
+    api.current = { beds, home, markDirty: () => (dirty = true) };
 
     return () => {
       cancelAnimationFrame(raf);
@@ -194,15 +225,16 @@ export default function Farm3D({ plots, levels, levelText, onPick, onFail }) {
       b.rim.material.color.setHex(STATUS_COLOR[level]);
       b.soil.material.color.copy(soilColor(p.latest.soil));
       b.tag.className = `farm3d-tag ${level}`;
-      b.tag.innerHTML = '';
       const name = document.createElement('b');
-      name.textContent = p.name.split(' – ')[1];
+      name.textContent = tags[b.id].name;
       const st = document.createElement('span');
-      st.textContent = `${levelText[level]} · ดิน ${p.latest.soil}%`;
-      b.tag.append(name, st);
+      st.textContent = tags[b.id].line;
+      b.tag.replaceChildren(name, st);
     }
     a.markDirty();
-  }, [plots, levels, levelText]);
+  }, [plots, levels, tags]);
 
-  return <div ref={host} className="farm3d" role="img" aria-label="ภาพ 3 มิติของแปลงเกษตร ลากเพื่อหมุน แตะแปลงเพื่อดูรายละเอียด" />;
+  useEffect(() => { if (resetSignal) api.current?.home(); }, [resetSignal]);
+
+  return <div ref={host} className="farm3d" role="img" aria-label={label} />;
 }
