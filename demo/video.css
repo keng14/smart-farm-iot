@@ -1,0 +1,26 @@
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { font-family: 'Noto Sans Thai', 'Loma', system-ui, sans-serif; background: linear-gradient(#e6f4fb, #dcebd5); color: #10261a; }
+.stage { position: relative; width: 100vw; height: 100vh; display: grid; }
+.stage.tall { grid-template-rows: auto 1fr 30vh; } /* fixed caption height so the scene never jumps */
+.stage.wide { grid-template-columns: 1.5fr 1fr; grid-template-rows: auto 1fr; }
+.brand { padding: 3vmin 5vmin 0; font-weight: 700; font-size: 3.4vmin; color: #17402a; display: flex; gap: 1.5vmin; align-items: center; }
+.brand i { width: 4vmin; height: 4vmin; border-radius: 1vmin; background: #2f855a; display: inline-block; }
+.wide .brand { grid-column: 1 / -1; }
+#scene { position: relative; min-height: 0; }
+#scene .how3d { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; background: none; margin: 0; }
+.how3d canvas { display: block; width: 100%; height: 100%; }
+.farm3d-labels { position: absolute; inset: 0; pointer-events: none; }
+.farm3d-tag { background: rgb(255 255 255 / .95); border-radius: 1.4vmin; padding: .6vmin 1.6vmin; box-shadow: 0 .4vmin 1.2vmin rgb(0 0 0 / .18); border-bottom: .5vmin solid #22c55e; font-size: 2.3vmin; font-weight: 600; transition: none; }
+.farm3d-tag.on { background: #2f855a; color: #fff; transform: scale(1.12); border-bottom-color: #facc15; }
+.cap { padding: 0 6vmin 6vmin; display: grid; gap: 1.5vmin; align-content: start; }
+.wide .cap { align-content: center; padding: 0 6vmin 0 0; }
+#num { width: 8vmin; height: 8vmin; border-radius: 50%; background: #2f855a; color: #fff; display: grid; place-items: center; font-size: 4.6vmin; font-weight: 700; }
+#th { font-size: 5.2vmin; font-weight: 700; line-height: 1.35; }
+#en { font-size: 3.4vmin; color: #3d5a47; line-height: 1.35; }
+#dots { display: flex; gap: 1.2vmin; margin-top: 1vmin; }
+#dots i { width: 2vmin; height: 2vmin; border-radius: 1vmin; background: #b9d3bf; }
+#dots i.on { width: 6vmin; background: #2f855a; }
+.overlay { z-index: 10; position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 2vmin; padding: 6vmin; background: rgb(23 64 42 / .9); color: #fff; }
+.overlay h1 { margin: 0; font-size: 7.5vmin; line-height: 1.25; }
+.overlay p { margin: 0; font-size: 4vmin; opacity: .9; }
+.overlay .url { margin-top: 3vmin; font-size: 3.6vmin; background: #fff; color: #17402a; padding: 1.6vmin 3vmin; border-radius: 99px; font-weight: 700; justify-self: center; }

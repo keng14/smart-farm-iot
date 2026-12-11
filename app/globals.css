@@ -333,3 +333,5 @@ main { padding-top: max(28px, env(safe-area-inset-top)); }
 .how-steps li.on { color: var(--ink); font-weight: 600; }
 .how-steps li::marker { font-weight: 700; color: var(--brand-2); }
 @media (prefers-reduced-motion: reduce) { .how-steps li { color: var(--ink); } }
+.how-tag { transition: transform .3s, background-color .3s, color .3s; }
+.how-tag.on { background: var(--brand-2); color: #fff; transform: scale(1.12); border-bottom-color: #facc15; }
