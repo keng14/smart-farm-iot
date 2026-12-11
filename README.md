@@ -2,7 +2,7 @@
 
 Web app for watching farm plots (soil moisture, temperature, air humidity) in plain Thai or English, on phone, tablet or PC. Plots with an ESP32 board show live sensor data; plots without one show **simulated** data. Board wiring and code: [firmware/README.md](firmware/README.md) (Thai).
 
-**Live demo:** https://keng14.github.io/smart-farm-iot/ (runs fully in your browser with simulated data; sign in as `ken`, `mali` or `somchai`, password `demo1234`). The real app below needs a Node server, so GitHub Pages only hosts this demo. Rebuild it with `npm run demo` after UI changes.
+**Live demo:** https://keng14.github.io/smart-farm-iot/ (runs fully in your browser with simulated data; sign in as `ken`, `mali` or `somchai`, password `demo1234`). The real app below needs a Node server, so GitHub Pages only hosts this demo. Rebuild it with `npm run demo` after UI changes. `node scripts/how-video.mjs [dir]` records the "how it works" animation as MP4s for social media (9:16 and 16:9; needs Playwright's Chromium and ffmpeg).
 
 ```bash
 npm install
