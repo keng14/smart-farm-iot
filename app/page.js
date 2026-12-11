@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Sprout, Droplets, Thermometer, Bell, House, Map as MapIcon, Leaf, Cloud, CloudSun, Sun, CloudRain, Wheat, CircleCheck, Box, Square, Languages, CircleHelp, RotateCcw, Palette, Rotate3d, SlidersHorizontal, Users, LogOut, LockKeyhole, UserPlus, Trash2 } from 'lucide-react';
+import { Sprout, Droplets, Thermometer, Bell, House, Map as MapIcon, Leaf, Cloud, CloudSun, Sun, CloudRain, Wheat, CircleCheck, Box, Square, Languages, CircleHelp, RotateCcw, Palette, Rotate3d, SlidersHorizontal, Users, LogOut, LockKeyhole, UserPlus, Trash2, CalendarClock, History, Coins, Play, Plus, MapPin } from 'lucide-react';
 import { status, alertsFor, worstLevel, DEFAULT_THRESHOLDS } from '../lib/status.js';
 import { STR, LANGS, LOCALE, plotName, CROPS } from '../lib/i18n.js';
 
@@ -19,8 +19,8 @@ const METRICS = [
 const NAV = [
   { href: '#top', icon: House, key: 'top' },
   { href: '#map', icon: MapIcon, key: 'map' },
-  { href: '#alerts', icon: Bell, key: 'alerts' },
   { href: '#plots', icon: Leaf, key: 'plots' },
+  { href: '#water', icon: Droplets, key: 'water' },
   { href: '#team', icon: Users, key: 'team' },
 ];
 const UNIT = Object.fromEntries(METRICS.map((m) => [m.key, m.unit]));
@@ -262,6 +262,144 @@ function Team({ t, me, lang }) {
   );
 }
 
+const FARM_FIELDS = [['lat', 'wLat', 'any'], ['lon', 'wLon', 'any'], ['tz', 'wTz'], ['flow', 'wFlow', 'any'], ['price', 'wPrice', 'any'], ['rainProb', 'wRainProb', 1], ['rainMm', 'wRainMm', 'any'], ['rainHours', 'wRainHours', 1]];
+
+function Watering({ t, lang, me, plotIds }) {
+  const canEdit = me.role !== 'worker', isOwner = me.role === 'owner';
+  const [w, setW] = useState(null);
+  const [msg, setMsg] = useState({});
+  const [now, setNow] = useState({ plot: plotIds[0], minutes: 10 });
+  const [sch, setSch] = useState({ plot: plotIds[0], time: '06:00', minutes: 15, days: [0, 1, 2, 3, 4, 5, 6] });
+  const [farm, setFarm] = useState(null);
+  const load = () => api('/api/watering').then((r) => { if (r.ok) { setW(r.data); setFarm((f) => f ?? r.data.farm); } });
+  useEffect(() => { load(); }, []);
+  // Shows the result next to the form that sent it, then reloads.
+  const send = async (where, url, method, body, okMsg = t.saved) => {
+    const r = await api(url, { method, body }).catch(() => ({ data: {} }));
+    setMsg({ [where]: r.ok ? okMsg : t.err[r.data?.error] ?? t.err.network });
+    if (r.ok) load();
+    return r.ok;
+  };
+  if (!w) return null;
+  const name = (id) => plotName(id, lang);
+  const fmtCost = (n) => n.toLocaleString(LOCALE[lang], { maximumFractionDigits: 2 });
+  const rainIdx = w.forecast?.slice(0, w.farm.rainHours).findIndex((h) => h.prob >= w.farm.rainProb) ?? -1;
+  const days = (d) => (d.length === 7 ? t.wEvery : d.map((x) => t.days[x]).join(' '));
+  const sum = (rows, k) => rows.reduce((n, r) => n + r[k], 0);
+  const usage = plotIds.map((id) => ({ id, wk: w.week.find((u) => u.plot === id) ?? { litres: 0, cost: 0 }, mo: w.month.find((u) => u.plot === id) ?? { litres: 0, cost: 0 } }));
+
+  return (
+    <>
+      <h2 className="section-h" id="water">{t.wTitle}</h2>
+      <div className="water-grid">
+        <section className="card" aria-labelledby="fc-h">
+          <h3 id="fc-h"><CloudRain aria-hidden="true" className="i-sm" />{t.wForecast}</h3>
+          {!w.forecast ? <p className="muted">{t.wNoForecast}</p> : (
+            <>
+              <div className="rain-bars" role="img" aria-label={t.wForecast}>
+                {w.forecast.map((h) => (
+                  <span key={h.t} title={`${h.t.slice(11, 16)} · ${h.prob}% · ${h.mm} mm`} className={h.prob >= w.farm.rainProb ? 'wet' : undefined} style={{ height: `${Math.max(4, h.prob)}%` }} />
+                ))}
+              </div>
+              <div className="rain-axis muted small">{w.forecast.filter((_, i) => i % 6 === 0).map((h) => <span key={h.t}>{h.t.slice(11, 16)}</span>)}</div>
+              <p className={`status ${rainIdx >= 0 ? 'warn' : 'ok'}`}>{rainIdx >= 0 ? t.wRainSoon(Math.max(1, rainIdx), w.forecast[rainIdx].prob) : t.wDry}</p>
+            </>
+          )}
+          <form className="water-now" onSubmit={(e) => { e.preventDefault(); send('now', '/api/watering/now', 'POST', now, t.wStarted); }}>
+            <h3><Play aria-hidden="true" className="i-sm" />{t.wNow}</h3>
+            <div className="row">
+              <select aria-label={t.wPlot} value={now.plot} onChange={(e) => setNow({ ...now, plot: e.target.value })}>
+                {plotIds.map((id) => <option key={id} value={id}>{name(id)}</option>)}
+              </select>
+              <label className="inline"><input type="number" min="1" max="120" value={now.minutes} onChange={(e) => setNow({ ...now, minutes: Number(e.target.value) })} /> {t.wMin}</label>
+              <button type="submit">{t.wStart}</button>
+            </div>
+            <span role="status" className="small">{msg.now}</span>
+          </form>
+        </section>
+
+        <section className="card" aria-labelledby="sch-h">
+          <h3 id="sch-h"><CalendarClock aria-hidden="true" className="i-sm" />{t.wSchedules}</h3>
+          {w.schedules.length === 0 ? <p className="muted">{t.wNoSchedules}</p> : (
+            <ul className="members">
+              {w.schedules.map((s) => (
+                <li key={s.id}>
+                  <div><b>{s.time}</b> · {name(s.plot)}<div className="small muted">{days(s.days)} · {s.minutes} {t.wMin}</div></div>
+                  <span />
+                  {canEdit ? <button type="button" className="icon-btn" aria-label={`${t.remove} ${s.time} ${name(s.plot)}`} onClick={() => send('sch', `/api/watering/schedules/${s.id}`, 'DELETE')}><Trash2 aria-hidden="true" /></button> : <span />}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canEdit && (
+            <details className="settings">
+              <summary><Plus aria-hidden="true" className="i-sm" />{t.wAdd}</summary>
+              <form className="add-member" onSubmit={async (e) => { e.preventDefault(); await send('sch', '/api/watering/schedules', 'POST', sch); }}>
+                <div className="row">
+                  <select aria-label={t.wPlot} value={sch.plot} onChange={(e) => setSch({ ...sch, plot: e.target.value })}>
+                    {plotIds.map((id) => <option key={id} value={id}>{name(id)}</option>)}
+                  </select>
+                  <input type="time" aria-label={t.wAt} value={sch.time} onChange={(e) => setSch({ ...sch, time: e.target.value })} required />
+                  <label className="inline"><input type="number" min="1" max="240" value={sch.minutes} onChange={(e) => setSch({ ...sch, minutes: Number(e.target.value) })} /> {t.wMin}</label>
+                </div>
+                <fieldset className="days">
+                  <legend>{t.wDays}</legend>
+                  {t.days.map((d, i) => (
+                    <label key={i} className="day"><input type="checkbox" checked={sch.days.includes(i)} onChange={() => setSch({ ...sch, days: sch.days.includes(i) ? sch.days.filter((x) => x !== i) : [...sch.days, i] })} />{d}</label>
+                  ))}
+                </fieldset>
+                <div className="buttons"><button type="submit">{t.wAdd}</button></div>
+              </form>
+            </details>
+          )}
+          <span role="status" className="small">{msg.sch}</span>
+        </section>
+
+        <section className="card" aria-labelledby="use-h">
+          <h3 id="use-h"><Coins aria-hidden="true" className="i-sm" />{t.wUse}</h3>
+          <table className="use">
+            <thead><tr><th scope="col">{t.wPlot}</th><th scope="col">{t.w7}</th><th scope="col">{t.w30}</th></tr></thead>
+            <tbody>
+              {usage.map((u) => (
+                <tr key={u.id}><th scope="row">{name(u.id)}</th><td>{u.wk.litres} {t.wLitres}<br /><small>{fmtCost(u.wk.cost)} {t.wBaht}</small></td><td>{u.mo.litres} {t.wLitres}<br /><small>{fmtCost(u.mo.cost)} {t.wBaht}</small></td></tr>
+              ))}
+            </tbody>
+            <tfoot><tr><th scope="row">{t.wTotal}</th><td>{sum(usage.map((u) => u.wk), 'litres')} {t.wLitres}<br /><small>{fmtCost(sum(usage.map((u) => u.wk), 'cost'))} {t.wBaht}</small></td><td>{sum(usage.map((u) => u.mo), 'litres')} {t.wLitres}<br /><small>{fmtCost(sum(usage.map((u) => u.mo), 'cost'))} {t.wBaht}</small></td></tr></tfoot>
+          </table>
+        </section>
+
+        <section className="card" aria-labelledby="hist-h">
+          <h3 id="hist-h"><History aria-hidden="true" className="i-sm" />{t.wHistory}</h3>
+          {w.history.length === 0 ? <p className="muted">{t.wNoHistory}</p> : (
+            <ul className="history">
+              {w.history.map((h) => (
+                <li key={h.id}>
+                  <span className="small muted">{new Date(h.at).toLocaleString(LOCALE[lang], { dateStyle: 'short', timeStyle: 'short' })}</span>
+                  <span><b>{name(h.plot)}</b> · {h.minutes} {t.wMin} · {h.litres} {t.wLitres}</span>
+                  <span className={`status ${h.status === 'done' ? 'ok' : 'warn'}`}>{h.status === 'done' ? t.wDone : t.wSkipped(h.prob)}</span>
+                  <span className="small muted">{h.source === 'manual' ? `${t.wManual} · ${h.byUser}` : t.wAuto}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {isOwner && farm && (
+          <details className="card settings farm-settings">
+            <summary><MapPin aria-hidden="true" className="i-sm" />{t.wFarm}</summary>
+            <form className="add-member" onSubmit={(e) => { e.preventDefault(); send('farm', '/api/watering/farm', 'PUT', farm); }}>
+              {FARM_FIELDS.map(([k, label, step]) => (
+                <Field key={k} label={t[label]} type={step ? 'number' : 'text'} step={step} value={farm[k]} onChange={(e) => setFarm({ ...farm, [k]: step ? Number(e.target.value) : e.target.value })} required />
+              ))}
+              <div className="buttons"><button type="submit">{t.save}</button><span role="status">{msg.farm}</span></div>
+            </form>
+          </details>
+        )}
+      </div>
+    </>
+  );
+}
+
 export default function App() {
   const [lang, setLangState] = useState(null);
   const [stage, setStage] = useState(null); // 'lang' | 'auth' | 'guide' | 'main'
@@ -457,6 +595,7 @@ function Dashboard({ lang, setLang, me, openGuide, onSignedOut }) {
             </div>
           </>
         )}
+        {plots?.length > 0 && <Watering t={t} lang={lang} me={me} plotIds={plots.map((p) => p.id)} />}
         {isOwner && <Team t={t} me={me} lang={lang} />}
       </main>
     </div>
