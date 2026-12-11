@@ -237,3 +237,35 @@ a, button, summary { cursor: pointer; }
   .side a { min-height: 48px; font-size: .7rem; }
   .side a svg { width: 20px; height: 20px; }
 }
+
+/* accounts and team */
+.auth { text-align: left; position: relative; display: grid; gap: 4px; }
+.auth h1, .auth > p, .auth .onboard-logo { text-align: center; }
+.lang-corner { position: absolute; top: 14px; right: 14px; min-height: 40px; padding: 6px 12px; }
+.field { display: grid; gap: 4px; margin-top: 10px; font-weight: 600; font-size: .95rem; }
+.field input { font: inherit; font-weight: 400; font-size: 16px; min-height: 48px; padding: 10px 12px; border: 1px solid #cfd8cb; border-radius: 12px; }
+.field small { font-weight: 400; font-size: .8rem; }
+.btn.wide { width: 100%; margin-top: 4px; }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; min-height: 40px; padding: 0 12px; }
+.small { font-size: .85rem; }
+.err:empty { display: none; }
+.empty { text-align: center; color: var(--muted); }
+fieldset.plain { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.team { margin-top: 28px; }
+.members { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.members li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.role-badge { font-size: .78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #e6f3e9; color: var(--brand); white-space: nowrap; }
+.role-badge.owner { background: var(--brand); color: #fff; }
+.role-badge.worker { background: #fdf3e1; color: #8a5a12; }
+.confirm { display: flex; gap: 6px; }
+.add-member { display: grid; gap: 4px; }
+.radio { display: flex; gap: 8px; align-items: center; min-height: 40px; font-weight: 400; }
+.radio input { width: 20px; height: 20px; accent-color: var(--brand-2); }
+@media (max-width: 640px) {
+  .members li { grid-template-columns: minmax(0, 1fr) auto; }
+  .members li > :last-child { grid-column: 1 / -1; justify-self: end; }
+}
+/* installed app on iPhone draws under the status bar */
+main { padding-top: max(28px, env(safe-area-inset-top)); }
+@media (max-width: 640px) { main { padding-top: max(16px, env(safe-area-inset-top)); } }
+.add-member .field input { width: 100%; max-width: 380px; }

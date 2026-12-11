@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test lib/*.test.js"
+    "test": "node --no-warnings --test lib/*.test.js"
   },
   "dependencies": {
     "lucide-react": "^1.90.0",
