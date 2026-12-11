@@ -1,9 +1,15 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Sprout, Droplets, Thermometer, Bell, House, Map as MapIcon, Leaf, Cloud, CloudSun, Sun, CloudRain, Wheat, CircleCheck, Box, Square, Languages, CircleHelp, RotateCcw, Palette, Rotate3d, SlidersHorizontal } from 'lucide-react';
+import { Sprout, Droplets, Thermometer, Bell, House, Map as MapIcon, Leaf, Cloud, CloudSun, Sun, CloudRain, Wheat, CircleCheck, Box, Square, Languages, CircleHelp, RotateCcw, Palette, Rotate3d, SlidersHorizontal, Users, LogOut, LockKeyhole, UserPlus, Trash2 } from 'lucide-react';
 import { status, alertsFor, worstLevel, DEFAULT_THRESHOLDS } from '../lib/status.js';
 import { STR, LANGS, LOCALE, plotName, CROPS } from '../lib/i18n.js';
+
+const api = async (url, opts = {}) => {
+  const r = await fetch(url, { ...opts, headers: { 'content-type': 'application/json' }, body: opts.body && JSON.stringify(opts.body) });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, data };
+};
 
 const METRICS = [
   { key: 'soil', unit: '%', color: '#2b6cb0', icon: Droplets },
@@ -15,10 +21,11 @@ const NAV = [
   { href: '#map', icon: MapIcon, key: 'map' },
   { href: '#alerts', icon: Bell, key: 'alerts' },
   { href: '#plots', icon: Leaf, key: 'plots' },
+  { href: '#team', icon: Users, key: 'team' },
 ];
 const UNIT = Object.fromEntries(METRICS.map((m) => [m.key, m.unit]));
 const GUIDE_ICONS = [Palette, Rotate3d, Bell, SlidersHorizontal];
-const STORE = 'farm-thresholds', LANG_KEY = 'farm-lang', SEEN_KEY = 'farm-guide-seen';
+const LANG_KEY = 'farm-lang', SEEN_KEY = 'farm-guide-seen';
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
@@ -60,7 +67,7 @@ function FarmMap({ plots, levels, t, lang }) {
   );
 }
 
-function Settings({ th, setTh, t }) {
+function Settings({ th, setTh, t, editable }) {
   const [draft, setDraft] = useState(th);
   const [msg, setMsg] = useState('');
   useEffect(() => setDraft(th), [th]);
@@ -74,13 +81,14 @@ function Settings({ th, setTh, t }) {
         return setMsg(t.rangeErr(t.metric[m.key]));
       next[m.key] = { low, high };
     }
-    setTh(next);
-    setMsg(t.saved);
+    setTh(next).then((err) => setMsg(err ? t.err[err] ?? t.err.network : t.saved));
   };
   return (
     <details className="settings" id="settings">
       <summary>{t.settings}</summary>
+      {!editable && <p className="muted small">{t.readOnly}</p>}
       <form onSubmit={save}>
+        <fieldset disabled={!editable} className="plain">
         {METRICS.map((m) => (
           <fieldset key={m.key}>
             <legend>{t.metric[m.key]} ({m.unit})</legend>
@@ -88,11 +96,14 @@ function Settings({ th, setTh, t }) {
             <label>{t.max} <input type="number" inputMode="decimal" step="any" value={draft[m.key].high} onChange={(e) => set(m.key, 'high', e.target.value)} /></label>
           </fieldset>
         ))}
-        <div className="buttons">
-          <button type="submit">{t.save}</button>
-          <button type="button" onClick={() => { setTh(DEFAULT_THRESHOLDS); setMsg(t.wasReset); }}>{t.reset}</button>
-          <span role="status">{msg}</span>
-        </div>
+        {editable && (
+          <div className="buttons">
+            <button type="submit">{t.save}</button>
+            <button type="button" onClick={() => setTh(DEFAULT_THRESHOLDS).then((err) => setMsg(err ? t.err[err] ?? t.err.network : t.wasReset))}>{t.reset}</button>
+            <span role="status">{msg}</span>
+          </div>
+        )}
+        </fieldset>
       </form>
     </details>
   );
@@ -147,25 +158,142 @@ function Guide({ t, onDone }) {
   );
 }
 
+
+function Field({ label, hint, ...props }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} aria-describedby={hint ? id + '-h' : undefined} {...props} />
+      {hint && <small id={id + '-h'} className="muted">{hint}</small>}
+    </div>
+  );
+}
+
+function AuthScreen({ t, setup, onDone, lang, setLang }) {
+  const [f, setF] = useState({ name: '', username: '', password: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    const r = await api(setup ? '/api/auth/setup' : '/api/auth/login', { method: 'POST', body: f }).catch(() => null);
+    setBusy(false);
+    if (r?.ok) onDone(r.data.user);
+    else setErr(t.err[r?.data?.error] ?? t.err.network);
+  };
+  const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <main className="onboard">
+      <form className="onboard-card auth" onSubmit={submit}>
+        <button type="button" className="chip lang-corner" onClick={() => setLang(lang === 'th' ? 'en' : 'th')}><Languages aria-hidden="true" />{lang === 'th' ? 'EN' : 'TH'}</button>
+        <div className="onboard-logo"><LockKeyhole aria-hidden="true" /></div>
+        <h1>{setup ? t.setupTitle : t.signInTitle}</h1>
+        <p className="muted">{setup ? t.setupSub : t.signInSub}</p>
+        {setup && <Field label={t.yourName} value={f.name} onChange={on('name')} autoComplete="name" required />}
+        <Field label={t.username} value={f.username} onChange={on('username')} autoComplete="username" autoCapitalize="none" spellCheck="false" required hint={setup ? t.userHint : null} />
+        <Field label={t.password} type="password" value={f.password} onChange={on('password')} autoComplete={setup ? 'new-password' : 'current-password'} required hint={setup ? t.pwHint : null} />
+        <p className="err" role="alert">{err}</p>
+        <button className="btn primary wide" disabled={busy}>{setup ? t.createOwner : t.signIn}</button>
+      </form>
+    </main>
+  );
+}
+
+function Team({ t, me, lang }) {
+  const [users, setUsers] = useState([]);
+  const [f, setF] = useState({ name: '', username: '', password: '', role: 'worker', plots: [] });
+  const [msg, setMsg] = useState('');
+  const [confirm, setConfirm] = useState(null);
+  useEffect(() => { api('/api/users').then((r) => r.ok && setUsers(r.data)); }, []);
+  const result = (r, okMsg) => { if (r.ok) { setUsers(r.data); setMsg(okMsg); return true; } setMsg(t.err[r.data?.error] ?? t.err.network); return false; };
+  const add = async (e) => {
+    e.preventDefault();
+    if (result(await api('/api/users', { method: 'POST', body: f }), t.saved)) setF({ name: '', username: '', password: '', role: 'worker', plots: [] });
+  };
+  const togglePlot = (id) => setF({ ...f, plots: f.plots.includes(id) ? f.plots.filter((x) => x !== id) : [...f.plots, id] });
+  const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <section className="card team" id="team" aria-labelledby="team-h">
+      <h2 id="team-h">{t.team}</h2>
+      <ul className="members">
+        {users.map((u) => (
+          <li key={u.id}>
+            <div>
+              <b>{u.name}</b> <span className="muted">@{u.username}</span>
+              <div className="small muted">{u.role === 'worker' ? `${t.assigned}: ${u.plots.map((id) => CROPS[id][lang]).join(', ') || '–'}` : t.allPlots}</div>
+            </div>
+            <span className={`role-badge ${u.role}`}>{t.role[u.role]}</span>
+            {u.id === me.id ? <span className="muted small">{t.you}</span> : confirm === u.id ? (
+              <span className="confirm">
+                <button type="button" className="btn danger" onClick={async () => { result(await api(`/api/users/${u.id}`, { method: 'DELETE' }), ''); setConfirm(null); }}>{t.yes}</button>
+                <button type="button" className="btn" onClick={() => setConfirm(null)}>{t.cancel}</button>
+              </span>
+            ) : (
+              <button type="button" className="icon-btn" aria-label={`${t.remove} ${u.name}`} onClick={() => setConfirm(u.id)}><Trash2 aria-hidden="true" /></button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <details className="settings">
+        <summary><UserPlus aria-hidden="true" className="i-sm" />{t.addMember}</summary>
+        <form onSubmit={add} className="add-member">
+          <Field label={t.name} value={f.name} onChange={on('name')} required />
+          <Field label={t.username} value={f.username} onChange={on('username')} autoCapitalize="none" spellCheck="false" required hint={t.userHint} />
+          <Field label={t.password} type="password" value={f.password} onChange={on('password')} autoComplete="new-password" required hint={t.pwHint} />
+          <fieldset>
+            <legend>{t.roleLabel}</legend>
+            {['manager', 'worker'].map((r) => (
+              <label key={r} className="radio"><input type="radio" name="role" value={r} checked={f.role === r} onChange={on('role')} />{t.role[r]} <small className="muted">· {t.roleDesc[r]}</small></label>
+            ))}
+          </fieldset>
+          {f.role === 'worker' && (
+            <fieldset>
+              <legend>{t.assigned}</legend>
+              {Object.keys(CROPS).map((id) => (
+                <label key={id} className="radio"><input type="checkbox" checked={f.plots.includes(id)} onChange={() => togglePlot(id)} />{plotName(id, lang)}</label>
+              ))}
+            </fieldset>
+          )}
+          <div className="buttons"><button type="submit">{t.addMember}</button><span role="status">{msg}</span></div>
+        </form>
+      </details>
+    </section>
+  );
+}
+
 export default function App() {
   const [lang, setLangState] = useState(null);
-  const [stage, setStage] = useState(null); // 'lang' | 'guide' | 'main'
+  const [stage, setStage] = useState(null); // 'lang' | 'auth' | 'guide' | 'main'
+  const [me, setMe] = useState(null);
+  const [needsSetup, setNeedsSetup] = useState(false);
 
+  const afterLang = async () => {
+    const r = await api('/api/me').catch(() => null);
+    const user = r?.data?.user ?? null;
+    setMe(user);
+    setNeedsSetup(!!r?.data?.needsSetup);
+    setStage(!user ? 'auth' : read(SEEN_KEY) ? 'main' : 'guide');
+  };
   useEffect(() => {
     const l = read(LANG_KEY);
     setLangState(LANGS.includes(l) ? l : 'th');
-    setStage(!LANGS.includes(l) ? 'lang' : read(SEEN_KEY) ? 'main' : 'guide');
+    if (LANGS.includes(l)) afterLang(); else setStage('lang');
   }, []);
   useEffect(() => { if (lang) document.documentElement.lang = lang; }, [lang]);
+  useEffect(() => { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
   const setLang = (l) => { setLangState(l); write(LANG_KEY, l); };
+  const signedOut = () => { setMe(null); setNeedsSetup(false); setStage('auth'); };
 
   if (!stage) return null;
-  if (stage === 'lang') return <LangPicker lang={lang} onPick={(l) => { setLang(l); setStage(read(SEEN_KEY) ? 'main' : 'guide'); }} />;
+  if (stage === 'lang') return <LangPicker lang={lang} onPick={(l) => { setLang(l); afterLang(); }} />;
+  if (stage === 'auth') return <AuthScreen t={STR[lang]} setup={needsSetup} lang={lang} setLang={setLang} onDone={(u) => { setMe(u); setStage(read(SEEN_KEY) ? 'main' : 'guide'); }} />;
   if (stage === 'guide') return <Guide t={STR[lang]} onDone={() => { write(SEEN_KEY, '1'); setStage('main'); window.scrollTo(0, 0); }} />;
-  return <Dashboard lang={lang} setLang={setLang} openGuide={() => setStage('guide')} />;
+  return <Dashboard lang={lang} setLang={setLang} me={me} openGuide={() => setStage('guide')} onSignedOut={signedOut} />;
 }
 
-function Dashboard({ lang, setLang, openGuide }) {
+function Dashboard({ lang, setLang, me, openGuide, onSignedOut }) {
+  const isOwner = me.role === 'owner', canEdit = me.role !== 'worker';
   const t = STR[lang];
   const [touch, setTouch] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
@@ -174,16 +302,19 @@ function Dashboard({ lang, setLang, openGuide }) {
   const [error, setError] = useState(false);
   const [th, setThState] = useState(DEFAULT_THRESHOLDS);
 
-  useEffect(() => {
-    // shortcut: thresholds live in this browser only, move to the database when login exists
-    try { const s = JSON.parse(localStorage.getItem(STORE)); if (s?.soil && s?.temp && s?.humidity) setThState(s); } catch {}
-  }, []);
-  const setTh = (t) => { setThState(t); localStorage.setItem(STORE, JSON.stringify(t)); };
+  useEffect(() => { api('/api/thresholds').then((r) => r.ok && setThState(r.data)); }, []);
+  // Saves on the server; resolves to an error code, or null when saved.
+  const setTh = async (next) => {
+    const r = await api('/api/thresholds', { method: 'PUT', body: next }).catch(() => null);
+    if (r?.ok) setThState(r.data);
+    return r?.ok ? null : r?.data?.error ?? 'network';
+  };
+  const signOut = async () => { await api('/api/auth/logout', { method: 'POST' }).catch(() => {}); onSignedOut(); };
 
   useEffect(() => {
     const load = () =>
       fetch('/api/readings')
-        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((r) => (r.status === 401 ? (onSignedOut(), Promise.reject()) : r.ok ? r.json() : Promise.reject()))
         .then((d) => { setPlots(d); setError(false); })
         .catch(() => setError(true));
     load();
@@ -207,7 +338,7 @@ function Dashboard({ lang, setLang, openGuide }) {
       <nav className="side" aria-label={t.mainMenu}>
         <div className="brand"><Sprout aria-hidden="true" /> <span>{t.appName}</span></div>
         <ul>
-          {NAV.map((n, i) => (
+          {NAV.filter((n) => n.key !== 'team' || isOwner).map((n, i) => (
             <li key={n.href}><a href={n.href} className={i === 0 ? 'active' : undefined}><n.icon aria-hidden="true" /><span>{t.nav[n.key]}</span></a></li>
           ))}
         </ul>
@@ -230,11 +361,13 @@ function Dashboard({ lang, setLang, openGuide }) {
               <Languages aria-hidden="true" />{lang === 'th' ? 'EN' : 'TH'}
             </button>
             <button type="button" className="chip" onClick={openGuide}><CircleHelp aria-hidden="true" /><span>{t.howTo}</span></button>
+            <button type="button" className="chip" onClick={signOut} aria-label={`${t.logout} (${me.name})`}><LogOut aria-hidden="true" /><span>{me.name} · {t.role[me.role]}</span></button>
           </div>
         </header>
         {error && <p className="err" role="alert">{t.loadErr}</p>}
 
-        {plots && (
+        {plots?.length === 0 && <p className="card empty">{t.noPlots}</p>}
+        {plots?.length > 0 && (
           <>
             <div className="kpis">
               <Kpi icon={Sprout} label={t.kpiPlots} value={plots.length} note={t.tracking} />
@@ -297,7 +430,7 @@ function Dashboard({ lang, setLang, openGuide }) {
                       ))}
                     </ul>
                   )}
-                  <Settings th={th} setTh={setTh} t={t} />
+                  <Settings th={th} setTh={setTh} t={t} editable={canEdit} />
                 </section>
               </div>
             </div>
@@ -324,6 +457,7 @@ function Dashboard({ lang, setLang, openGuide }) {
             </div>
           </>
         )}
+        {isOwner && <Team t={t} me={me} lang={lang} />}
       </main>
     </div>
   );
