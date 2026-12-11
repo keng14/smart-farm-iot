@@ -37,9 +37,10 @@ export default function Farm3D({ plots, levels, tags, label, resetSignal, onPick
     el.appendChild(labels.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0xe9f3e6, 18, 40);
+    scene.background = new THREE.Color(0xdcebd5);
+    scene.fog = new THREE.Fog(0xdcebd5, 22, 55); // fades the ground edge into the sky
 
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 60);
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 120);
     camera.position.set(0, 7, 7.5);
 
     // Sky/ground bounce + warm low sun = soft, readable shadows.
@@ -54,7 +55,7 @@ export default function Farm3D({ plots, levels, tags, label, resetSignal, onPick
     scene.add(sun);
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(40, 30),
+      new THREE.PlaneGeometry(160, 160),
       new THREE.MeshStandardMaterial({ color: 0x7fae5b, roughness: 1 })
     );
     ground.rotation.x = -Math.PI / 2;
@@ -158,7 +159,7 @@ export default function Farm3D({ plots, levels, tags, label, resetSignal, onPick
     };
     // Distance at which the farm's width (~10 units) just fits, on any screen shape.
     const fitDistance = () => {
-      const fit = 5.4 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+      const fit = 5.1 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
       return Math.min(controls.maxDistance, Math.max(controls.minDistance, fit, 9));
     };
     const home = () => {
