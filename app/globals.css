@@ -297,3 +297,14 @@ main { padding-top: max(28px, env(safe-area-inset-top)); }
 .water-grid input[type="time"], .day input { width: auto; }
 .water-grid .settings fieldset.days { border: 0; padding: 0; }
 .water-now button { padding: 10px 18px; min-height: 44px; font: inherit; font-weight: 600; border-radius: 10px; border: 0; background: var(--brand-2); color: #fff; }
+
+/* Devices */
+.src { display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 6px; padding: 2px 8px; border-radius: 999px; font-size: .78rem; background: #eef1ec; color: var(--muted); }
+.src svg { width: 14px; height: 14px; }
+.src.live { background: #e3f1e6; color: var(--brand-2); }
+.src.off { background: #fdecec; color: var(--bad); }
+.device-key { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #fdf4e3; }
+.device-key p { margin: 0 0 6px; }
+.device-key code { display: block; overflow-wrap: anywhere; font-size: .9rem; user-select: all; }
+#devices h2 { display: flex; align-items: center; gap: 6px; }
+.members .status { grid-column: auto; }
