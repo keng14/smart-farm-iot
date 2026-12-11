@@ -323,3 +323,13 @@ main { padding-top: max(28px, env(safe-area-inset-top)); }
 #report .buttons { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 #report .btn.primary { display: inline-flex; align-items: center; gap: 6px; }
 .cal .btn, #report .btn { padding: 0 14px; min-height: 44px; }
+
+/* How it works (guide step 1) */
+.how3d { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; background: linear-gradient(#e6f4fb, #dcebd5); margin-bottom: 8px; }
+.how3d canvas { display: block; width: 100%; height: 100%; }
+.how3d .farm3d-tag { font-size: .72rem; padding: 2px 7px; }
+.how-steps { text-align: left; margin: 8px 0 12px; padding-left: 1.4em; display: grid; gap: 6px; }
+.how-steps li { color: var(--muted); transition: color .3s; }
+.how-steps li.on { color: var(--ink); font-weight: 600; }
+.how-steps li::marker { font-weight: 700; color: var(--brand-2); }
+@media (prefers-reduced-motion: reduce) { .how-steps li { color: var(--ink); } }

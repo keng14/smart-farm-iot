@@ -32,6 +32,7 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
 // WebGL only runs in the browser.
 const Farm3D = dynamic(() => import('./Farm3D.js'), { ssr: false, loading: () => <div className="farm3d loading" /> });
+const HowItWorks3D = dynamic(() => import('./HowItWorks3D.js'), { ssr: false, loading: () => <div className="how3d" /> });
 
 function Spark({ values, color, label }) {
   const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
@@ -129,27 +130,42 @@ function LangPicker({ lang, onPick }) {
 
 function Guide({ t, onDone }) {
   const [i, setI] = useState(0);
+  const [beat, setBeat] = useState(0);
+  const [no3d, setNo3d] = useState(false);
   const h = useRef(null);
   useEffect(() => h.current?.focus(), [i]);
-  const last = i === t.guide.length - 1;
-  const Icon = GUIDE_ICONS[i];
-  const [title, body] = t.guide[i];
+  const steps = [[t.howTitle, null], ...t.guide]; // step 1 is the animated "how it works"
+  const last = i === steps.length - 1;
+  const Icon = GUIDE_ICONS[i - 1];
+  const [title, body] = steps[i];
   return (
     <main className="onboard">
       <div className="onboard-card guide">
         <div className="guide-top">
-          <span className="muted">{t.stepOf(i + 1, t.guide.length)}</span>
+          <span className="muted">{t.stepOf(i + 1, steps.length)}</span>
           <button type="button" className="link-btn" onClick={onDone}>{t.skip}</button>
         </div>
-        <div className="guide-icon"><Icon aria-hidden="true" /></div>
-        {i === 0 && (
-          <ul className="legend big-legend" aria-hidden="true">
-            <li><i className="dot ok" />{t.level.ok}</li><li><i className="dot warn" />{t.level.warn}</li><li><i className="dot bad" />{t.level.bad}</li>
-          </ul>
+        {i === 0 ? (
+          <>
+            {!no3d && <HowItWorks3D tags={t.howTags} label={t.howLabel} onBeat={setBeat} onFail={() => setNo3d(true)} />}
+            <h1 ref={h} tabIndex={-1}>{title}</h1>
+            <ol className="how-steps">
+              {t.how.map((line, k) => <li key={k} className={k === beat ? 'on' : undefined}>{line}</li>)}
+            </ol>
+          </>
+        ) : (
+          <>
+            <div className="guide-icon"><Icon aria-hidden="true" /></div>
+            {i === 1 && (
+              <ul className="legend big-legend" aria-hidden="true">
+                <li><i className="dot ok" />{t.level.ok}</li><li><i className="dot warn" />{t.level.warn}</li><li><i className="dot bad" />{t.level.bad}</li>
+              </ul>
+            )}
+            <h1 ref={h} tabIndex={-1}>{title}</h1>
+            <p className="guide-body">{body}</p>
+          </>
         )}
-        <h1 ref={h} tabIndex={-1}>{title}</h1>
-        <p className="guide-body">{body}</p>
-        <div className="dots" aria-hidden="true">{t.guide.map((_, k) => <i key={k} className={k === i ? 'on' : undefined} />)}</div>
+        <div className="dots" aria-hidden="true">{steps.map((_, k) => <i key={k} className={k === i ? 'on' : undefined} />)}</div>
         <div className="guide-nav">
           <button type="button" className="btn ghost" onClick={() => setI(i - 1)} disabled={i === 0}>{t.back}</button>
           <button type="button" className="btn primary" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? t.start : t.next}</button>
@@ -158,7 +174,6 @@ function Guide({ t, onDone }) {
     </main>
   );
 }
-
 
 function Field({ label, hint, ...props }) {
   const id = useId();
