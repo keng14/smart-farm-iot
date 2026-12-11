@@ -2,7 +2,7 @@
 
 Web app for watching farm plots: soil moisture, temperature and air humidity, in plain Thai so anyone can read it.
 
-Step 1 of 4: dashboard with **simulated** sensor data (`lib/sim.js`). Real ESP32 sensors over MQTT replace it in step 4.
+Steps 1–2 of 4: dashboard, farm map and alerts with adjustable thresholds, using **simulated** sensor data (`lib/sim.js`). Real ESP32 sensors over MQTT replace it in step 4.
 
 ```bash
 npm install
