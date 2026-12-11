@@ -1,0 +1,16 @@
+{
+  "name": "smart-farm-iot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test lib/*.test.js"
+  },
+  "dependencies": {
+    "next": "^16.5.1",
+    "react": "latest",
+    "react-dom": "latest"
+  }
+}
