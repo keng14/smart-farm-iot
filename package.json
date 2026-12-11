@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --no-warnings --test lib/*.test.js"
+    "test": "node --no-warnings --test lib/*.test.js",
+    "demo": "node demo/build.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.90.0",
@@ -14,5 +15,8 @@
     "react": "latest",
     "react-dom": "latest",
     "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
   }
 }
