@@ -7,7 +7,7 @@ export function GET() {
   return Response.json(
     PLOTS.map((p) => {
       const h = history(p, now);
-      return { id: p.id, name: p.name, latest: h.at(-1), history: h };
+      return { id: p.id, name: p.name, area: p.area, latest: h.at(-1), history: h };
     })
   );
 }
