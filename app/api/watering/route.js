@@ -3,6 +3,7 @@ import { can, visiblePlots } from '../../../lib/auth.js';
 import { getForecast } from '../../../lib/weather.js';
 import { cost, localParts } from '../../../lib/watering.js';
 import { readFarm, listSchedules, runDue, history, usage } from '../../../lib/wateringStore.js';
+import { maybeSendWeekly } from '../../../lib/report.js';
 import { currentUser, deny } from '../../../lib/session.js';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,7 @@ export async function GET() {
   const plots = visiblePlots(me), farm = readFarm(db()), now = Date.now();
   const hourly = await getForecast(farm);
   runDue(db(), now, hourly, farm);
+  await maybeSendWeekly(db(), now);
   // Next 24 forecast hours from the current local hour.
   const { date, time } = localParts(now, farm.tz);
   const i = hourly ? Math.max(0, hourly.time.findIndex((t) => t >= `${date}T${time.slice(0, 2)}:00`)) : 0;

@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Sprout, Droplets, Thermometer, Bell, House, Map as MapIcon, Leaf, Cloud, CloudSun, Sun, CloudRain, Wheat, CircleCheck, Box, Square, Languages, CircleHelp, RotateCcw, Palette, Rotate3d, SlidersHorizontal, Users, LogOut, LockKeyhole, UserPlus, Trash2, CalendarClock, History, Coins, Play, Plus, MapPin, Cpu, Wifi, WifiOff } from 'lucide-react';
+import { Sprout, Droplets, Thermometer, Bell, House, Map as MapIcon, Leaf, Cloud, CloudSun, Sun, CloudRain, Wheat, CircleCheck, Box, Square, Languages, CircleHelp, RotateCcw, Palette, Rotate3d, SlidersHorizontal, Users, LogOut, LockKeyhole, UserPlus, Trash2, CalendarClock, History, Coins, Play, Plus, MapPin, Cpu, Wifi, WifiOff, CalendarDays, FileText, Send } from 'lucide-react';
 import { status, alertsFor, worstLevel, DEFAULT_THRESHOLDS } from '../lib/status.js';
 import { STR, LANGS, LOCALE, plotName, CROPS } from '../lib/i18n.js';
+import { CROP_DAYS } from '../lib/calendar.js';
 
 const api = async (url, opts = {}) => {
   const r = await fetch(url, { ...opts, headers: { 'content-type': 'application/json' }, body: opts.body && JSON.stringify(opts.body) });
@@ -444,6 +445,92 @@ function Devices({ t, lang }) {
   );
 }
 
+const isoToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+
+function Calendar({ t, lang, me, plotIds }) {
+  const canEdit = me.role !== 'worker';
+  const [list, setList] = useState(null);
+  const [f, setF] = useState({ plot: plotIds[0], kind: 'lettuce', planted: isoToday(), days: CROP_DAYS.lettuce });
+  const [msg, setMsg] = useState('');
+  useEffect(() => { api('/api/plantings').then((r) => r.ok && setList(r.data)); }, []);
+  const send = async (url, method, body) => {
+    const r = await api(url, { method, body }).catch(() => ({ data: {} }));
+    if (r.ok) { setList(r.data); setMsg(t.saved); } else setMsg(t.err[r.data?.error] ?? t.err.network);
+  };
+  if (!list) return null;
+  const crop = (c) => t.cropNames[c] ?? c; // presets are stored by key so they follow the language
+  const date = (d) => new Date(`${d}T00:00`).toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'short', year: 'numeric' });
+  return (
+    <section className="card cal" id="calendar" aria-labelledby="cal-h">
+      <h2 id="cal-h"><CalendarDays aria-hidden="true" className="i-sm" /> {t.cal}</h2>
+      {list.length === 0 ? <p className="muted">{t.calNone}</p> : (
+        <ul className="members">
+          {list.map((c) => (
+            <li key={c.id}>
+              <div>
+                <b>{crop(c.crop)}</b> · {plotName(c.plot, lang)}
+                <div className="small muted">{t.calPlanted} {date(c.planted)} · {t.calDay(Math.max(1, c.day), c.days)}</div>
+                <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={c.pct} aria-label={crop(c.crop)}><span style={{ width: `${c.pct}%` }} /></div>
+                <div className={`small ${c.left > 0 ? 'muted' : 'ok'}`}>{c.left > 0 ? t.calLeft(c.left, date(c.harvest)) : t.calReady}</div>
+              </div>
+              {canEdit ? <button type="button" className="btn" onClick={() => send(`/api/plantings/${c.id}`, 'PATCH')}>{t.calHarvest}</button> : <span />}
+              {canEdit ? <button type="button" className="icon-btn" aria-label={`${t.remove} ${crop(c.crop)}`} onClick={() => send(`/api/plantings/${c.id}`, 'DELETE')}><Trash2 aria-hidden="true" /></button> : <span />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit && (
+        <details className="settings">
+          <summary><Plus aria-hidden="true" className="i-sm" />{t.calAdd}</summary>
+          <form className="add-member water-grid-form" onSubmit={(e) => { e.preventDefault(); send('/api/plantings', 'POST', { plot: f.plot, crop: f.kind, planted: f.planted, days: f.days }); }}>
+            <div className="row">
+              <select aria-label={t.wPlot} value={f.plot} onChange={(e) => setF({ ...f, plot: e.target.value })}>
+                {plotIds.map((id) => <option key={id} value={id}>{plotName(id, lang)}</option>)}
+              </select>
+              <select aria-label={t.calCrop} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, days: CROP_DAYS[e.target.value] })}>
+                {Object.keys(CROP_DAYS).map((k) => <option key={k} value={k}>{t.cropNames[k]}</option>)}
+              </select>
+            </div>
+            <div className="row">
+              <label className="inline">{t.calPlanted} <input type="date" value={f.planted} max={isoToday()} onChange={(e) => setF({ ...f, planted: e.target.value })} required /></label>
+              <label className="inline">{t.calDays} <input type="number" min="1" max="400" value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) })} required /></label>
+            </div>
+            <div className="buttons"><button type="submit">{t.calAdd}</button></div>
+          </form>
+        </details>
+      )}
+      <span role="status" className="small">{msg}</span>
+    </section>
+  );
+}
+
+function Report({ t, lang, me }) {
+  const [rep, setRep] = useState(null);
+  const [msg, setMsg] = useState('');
+  const load = () => api(`/api/report?lang=${lang}`).then((r) => r.ok && setRep(r.data));
+  useEffect(() => { load(); }, [lang]);
+  if (!rep) return null;
+  const on = Object.entries(rep.channels).filter(([, v]) => v).map(([k]) => (k === 'line' ? 'LINE' : 'Email'));
+  const sendNow = async () => {
+    const r = await api(`/api/report?lang=${lang}`, { method: 'POST' }).catch(() => ({ data: {} }));
+    const ok = Object.entries(r.data ?? {}).filter(([, v]) => v === true).map(([k]) => (k === 'line' ? 'LINE' : 'Email'));
+    setMsg(r.ok && ok.length && !Object.values(r.data).includes(false) ? t.rSent(ok.join(', ')) : t.rFailed);
+  };
+  return (
+    <section className="card cal" id="report" aria-labelledby="rep-h">
+      <h2 id="rep-h"><FileText aria-hidden="true" className="i-sm" /> {t.report}</h2>
+      <p className={`status ${on.length ? 'ok' : 'warn'}`}>{on.length ? `${on.join(', ')} · ${t.rAuto}` : t.rOff}</p>
+      <details className="settings" onToggle={(e) => e.currentTarget.open && load()}>
+        <summary>{t.rPreview}</summary>
+        <pre className="report-text">{rep.text}</pre>
+      </details>
+      {me.role === 'owner' && on.length > 0 && (
+        <div className="buttons"><button type="button" className="btn primary" onClick={sendNow}><Send aria-hidden="true" className="i-sm" /> {t.rSend}</button><span role="status">{msg}</span></div>
+      )}
+    </section>
+  );
+}
+
 export default function App() {
   const [lang, setLangState] = useState(null);
   const [stage, setStage] = useState(null); // 'lang' | 'auth' | 'guide' | 'main'
@@ -643,7 +730,9 @@ function Dashboard({ lang, setLang, me, openGuide, onSignedOut }) {
             </div>
           </>
         )}
+        {plots?.length > 0 && <Calendar t={t} lang={lang} me={me} plotIds={plots.map((p) => p.id)} />}
         {plots?.length > 0 && <Watering t={t} lang={lang} me={me} plotIds={plots.map((p) => p.id)} />}
+        {canEdit && <Report t={t} lang={lang} me={me} />}
         {isOwner && <Team t={t} me={me} lang={lang} />}
         {isOwner && <Devices t={t} lang={lang} />}
       </main>
